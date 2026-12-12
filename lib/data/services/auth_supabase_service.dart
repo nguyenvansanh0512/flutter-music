@@ -13,28 +13,31 @@ abstract class AuthSupabaseService {
 }
 
 class AuthSupabaseServiceImpl extends AuthSupabaseService {
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final SupabaseClient _supabase;
+  final Duration readTimeout;
+  AuthSupabaseServiceImpl(
+      {SupabaseClient? client, this.readTimeout = const Duration(seconds: 15)})
+      : _supabase = client ?? Supabase.instance.client;
 
   @override
   Future<Either> signin(SigninUserReq signinUserReq) async {
     try {
       await _supabase.auth.signInWithPassword(
-        email: signinUserReq.email,
-        password: signinUserReq.password
-      );
+          email: signinUserReq.email, password: signinUserReq.password);
       return const Right('Signin was Successful');
-    } on AuthException catch(e) {
+    } on AuthException catch (e) {
       String message = '';
-      if(e.message.contains('Invalid login credentials')) {
+      if (e.message.contains('Invalid login credentials')) {
         message = 'Invalid email or password';
       } else if (e.message.contains('Email not confirmed')) {
         message = 'Please verify your email address';
       } else {
-        message = e.message;
+        message = 'Could not sign in. Check your connection and try again.';
       }
       return Left(message);
     } catch (e) {
-      return Left('An error occurred: ${e.toString()}');
+      return const Left(
+          'Could not sign in. Check your connection and try again.');
     }
   }
 
@@ -43,29 +46,27 @@ class AuthSupabaseServiceImpl extends AuthSupabaseService {
     try {
       var response = await _supabase.auth.signUp(
         email: createUserReq.email,
-        password: createUserReq.password
+        password: createUserReq.password,
+        data: {'name': createUserReq.fullName},
       );
 
-      if (response.user != null) {
-        await _supabase.from('Users').insert({
-          'id': response.user!.id,
-          'name': createUserReq.fullName,
-          'email': response.user!.email,
-        });
-      }
-      return const Right('Signup was Successful');
-    } on AuthException catch(e) {
+      return Right(response.session == null
+          ? 'Please verify your email address, then sign in.'
+          : 'Signup was Successful');
+    } on AuthException catch (e) {
       String message = '';
-      if(e.message.contains('Password should be at least')) {
+      if (e.message.contains('Password should be at least')) {
         message = 'The password provided is too weak';
       } else if (e.message.contains('User already registered')) {
         message = 'An account already exists with that email.';
       } else {
-        message = e.message;
+        message =
+            'Could not create account. Check your connection and try again.';
       }
       return Left(message);
     } catch (e) {
-      return Left('An error occurred: ${e.toString()}');
+      return const Left(
+          'Could not create account. Check your connection and try again.');
     }
   }
 
@@ -79,18 +80,23 @@ class AuthSupabaseServiceImpl extends AuthSupabaseService {
       }
 
       var userData = await _supabase
-        .from('Users')
-        .select()
-        .eq('id', user.id)
-        .single();
+          .from('Users')
+          .select()
+          .eq('id', user.id)
+          .single()
+          .timeout(readTimeout);
+      if (_supabase.auth.currentUser?.id != user.id) {
+        return const Left('Session changed. Reopen your profile.');
+      }
 
       UserModel userModel = UserModel.fromJson(userData);
-      userModel.imageURL = user.userMetadata?['avatar_url'] ?? AppURLs.defaultImage;
+      userModel.imageURL =
+          user.userMetadata?['avatar_url'] ?? AppURLs.defaultImage;
       UserEntity userEntity = userModel.toEntity();
       return Right(userEntity);
     } catch (e) {
-      return Left('An error occurred: ${e.toString()}');
+      return const Left(
+          'Could not load your profile. Check connection and sign in again.');
     }
   }
 }
-

@@ -17,7 +17,7 @@ class BasicAppButton extends StatelessWidget {
     return ElevatedButton(
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
-        minimumSize: Size.fromHeight(height ?? 80),
+        minimumSize: Size.fromHeight(height ?? 52),
       ),
       child: Text(title)
     );

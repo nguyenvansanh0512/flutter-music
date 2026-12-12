@@ -1,0 +1,16 @@
+{
+  "envUnexpectedKeyNames": [
+    "ADMIN_EMAIL"
+  ],
+  "configuredSupabaseRole": "publishable-or-unknown",
+  "privilegedTokenFindings": [],
+  "knownJamendoIdInMainBundle": false,
+  "knownJamendoIdInBundledEnv": false,
+  "build": {
+    "fileCount": 57,
+    "totalBytes": 44802267,
+    "mainJsBytes": 3767204,
+    "mainJsGzipBytes": 1119004
+  },
+  "scope": "Heuristic token scan and known local Client ID check; not a complete secret or screenshot OCR audit."
+}

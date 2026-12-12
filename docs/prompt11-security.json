@@ -1,0 +1,29 @@
+{
+  "envUnexpectedKeyNames": [
+    "ADMIN_EMAIL"
+  ],
+  "configuredSupabaseRole": "publishable",
+  "bundledConfiguration": [
+    {
+      "file": "build\\web\\assets\\.env.public",
+      "keys": [
+        "SUPABASE_URL",
+        "SUPABASE_ANON_KEY",
+        "SONGS_BUCKET",
+        "COVERS_BUCKET",
+        "LYRICS_BUCKET"
+      ]
+    }
+  ],
+  "adminIdentityInBundle": false,
+  "privilegedTokenFindings": [],
+  "knownJamendoIdInMainBundle": false,
+  "knownJamendoIdInBundledEnv": false,
+  "build": {
+    "fileCount": 57,
+    "totalBytes": 44804244,
+    "mainJsBytes": 3769114,
+    "mainJsGzipBytes": 1119920
+  },
+  "scope": "Heuristic token scan and known local Client ID check; not a complete secret or screenshot OCR audit."
+}

@@ -59,9 +59,7 @@ class AudioStreamHandler {
 
       // Process stream in chunks
       await _processAudioStream(response.stream);
-
     } catch (e) {
-      print('AudioStreamHandler Error: $e');
       _chunkController?.addError(e);
     } finally {
       _isDownloading = false;
@@ -92,17 +90,17 @@ class AudioStreamHandler {
 
       // When chunk is full, emit it
       while (currentChunk.length >= chunkSize) {
-        final chunkData = Uint8List.fromList(
-          currentChunk.sublist(0, chunkSize)
-        );
+        final chunkData =
+            Uint8List.fromList(currentChunk.sublist(0, chunkSize));
         currentChunk = currentChunk.sublist(chunkSize);
 
         final chunk = AudioChunk(
           index: chunkIndex++,
           data: chunkData,
           timestamp: Duration(
-            milliseconds: (chunkIndex * chunkSize * 8) ~/ 128 // Estimate for 128kbps
-          ),
+              milliseconds:
+                  (chunkIndex * chunkSize * 8) ~/ 128 // Estimate for 128kbps
+              ),
         );
 
         _buffer.add(chunk);
@@ -115,9 +113,7 @@ class AudioStreamHandler {
       final chunk = AudioChunk(
         index: chunkIndex,
         data: Uint8List.fromList(currentChunk),
-        timestamp: Duration(
-          milliseconds: (chunkIndex * chunkSize * 8) ~/ 128
-        ),
+        timestamp: Duration(milliseconds: (chunkIndex * chunkSize * 8) ~/ 128),
       );
 
       _buffer.add(chunk);
@@ -178,4 +174,3 @@ class AudioChunk {
 
   int get size => data.length;
 }
-

@@ -7,6 +7,9 @@ import 'package:spotify/service_locator.dart';
 
 class AdminRepositoryImpl extends AdminRepository {
   @override
+  Future<Either<String, bool>> discardPendingUploads(List<String> urls) =>
+      sl<AdminSupabaseService>().discardPendingUploads(urls);
+  @override
   Future<Either> getAllSongs() async {
     return await sl<AdminSupabaseService>().getAllSongs();
   }
@@ -27,23 +30,27 @@ class AdminRepositoryImpl extends AdminRepository {
   }
 
   @override
-  Future<Either<String, String>> uploadSongFile(Uint8List fileBytes, String fileName) async {
+  Future<Either<String, String>> uploadSongFile(
+      Uint8List fileBytes, String fileName) async {
     return await sl<AdminSupabaseService>().uploadSongFile(fileBytes, fileName);
   }
 
   @override
-  Future<Either<String, String>> uploadCoverImage(Uint8List fileBytes, String fileName) async {
-    return await sl<AdminSupabaseService>().uploadCoverImage(fileBytes, fileName);
+  Future<Either<String, String>> uploadCoverImage(
+      Uint8List fileBytes, String fileName) async {
+    return await sl<AdminSupabaseService>()
+        .uploadCoverImage(fileBytes, fileName);
   }
 
   @override
-  Future<Either<String, String>> uploadLyricsFile(Uint8List fileBytes, String fileName) async {
-    return await sl<AdminSupabaseService>().uploadLyricsFile(fileBytes, fileName);
+  Future<Either<String, String>> uploadLyricsFile(
+      Uint8List fileBytes, String fileName) async {
+    return await sl<AdminSupabaseService>()
+        .uploadLyricsFile(fileBytes, fileName);
   }
 
   @override
-  bool isAdmin(String email) {
+  Future<bool> isAdmin(String email) {
     return sl<AdminSupabaseService>().isAdmin(email);
   }
 }
-

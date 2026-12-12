@@ -1,6 +1,6 @@
 import 'package:spotify/domain/entities/user_entity.dart';
 
-abstract class ProfileInfoState{}
+abstract class ProfileInfoState {}
 
 class ProfileInfoLoading extends ProfileInfoState {}
 

@@ -11,26 +11,30 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'supabase_options.dart';
 import 'service_locator.dart';
+import 'presentation/song_player/widgets/playback_ui.dart';
+import 'presentation/shell/application_frame.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // Load environment variables
-  await dotenv.load(fileName: ".env");
+  await dotenv.load(fileName: ".env.public");
 
   HydratedBloc.storage = await HydratedStorage.build(
     storageDirectory: kIsWeb
         ? HydratedStorageDirectory.web
-        : HydratedStorageDirectory((await getApplicationDocumentsDirectory()).path),
+        : HydratedStorageDirectory(
+            (await getApplicationDocumentsDirectory()).path),
   );
-  
+
+  SupabaseConfig.validate();
   await Supabase.initialize(
     url: SupabaseConfig.supabaseUrl,
     anonKey: SupabaseConfig.supabaseAnonKey,
   );
 
   await initializeDependencies();
-  
+
   runApp(const MyApp());
 }
 
@@ -40,17 +44,18 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
-      providers: [
-        BlocProvider(create: (_) => ThemeCubit())
-      ],
-      child: BlocBuilder<ThemeCubit,ThemeMode>(
-        builder: (context,mode) => MaterialApp(
-          theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
-          themeMode: mode,
-          debugShowCheckedModeBanner: false,
-          home: const SplashPage()
-        ),
+      providers: [BlocProvider(create: (_) => ThemeCubit())],
+      child: BlocBuilder<ThemeCubit, ThemeMode>(
+        builder: (context, mode) => MaterialApp(
+            navigatorKey: playbackNavigatorKey,
+            navigatorObservers: [playbackRouteObserver,frameRouteObserver],
+            builder: (context, child) =>
+                PlaybackShell(child: child ?? const SizedBox.shrink()),
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: mode,
+            debugShowCheckedModeBanner: false,
+            home: const SplashPage()),
       ),
     );
   }

@@ -1,0 +1,17 @@
+{
+  "productionReady": false,
+  "androidSigning": "Android Debug (verified separately); internal demo only",
+  "artifacts": [
+    {
+      "path": "build\\handover\\web-release.zip",
+      "sizeBytes": 15208097,
+      "sha256": "c06b42f7fca41e7e0343d61c3dd5df2eee03ea97861e0f257971fbc2327a11b6"
+    },
+    {
+      "path": "build\\app\\outputs\\flutter-apk\\app-release.apk",
+      "sizeBytes": 60706455,
+      "sha256": "d430b92d9446d0bd9e6e2a01ca09675a65f9e0d39b9502dde6aac4fa0144be9f"
+    }
+  ],
+  "webFileCount": 47
+}

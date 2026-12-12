@@ -1,0 +1,13 @@
+const assert=require('assert/strict');const {publicEnvironment}=require('../../tool/prepare_public_env.cjs');
+const input='SUPABASE_URL="https://example.supabase.co"\nSUPABASE_ANON_KEY=sb_publishable_fixture_public\nADMIN_EMAIL=private@example.test\nCLIENT_SECRET=private-fixture\nSERVICE_ROLE=private-fixture\nSONGS_BUCKET=songs';
+const output=publicEnvironment(input);
+assert(output.includes('SUPABASE_URL="https://example.supabase.co"'));assert(output.includes('SUPABASE_ANON_KEY=sb_publishable_fixture_public'));assert(output.includes('SONGS_BUCKET=songs'));
+assert(!output.includes('private@example.test'));assert(!output.includes('private-fixture'));assert(!output.includes('CLIENT_SECRET='));assert(!output.includes('SERVICE_ROLE='));
+assert.throws(()=>publicEnvironment('ADMIN_EMAIL=private@example.test'));
+assert(require('fs').readFileSync('android/app/src/main/AndroidManifest.xml','utf8').includes('android.permission.INTERNET'));
+assert(!/^\s*-\s*\.env\s*$/m.test(require('fs').readFileSync('pubspec.yaml','utf8')));
+assert(require('fs').readFileSync('lib/main.dart','utf8').includes('fileName: ".env.public"'));
+assert.throws(()=>publicEnvironment(input.replace('sb_publishable_fixture_public','sb_secret_fixture_private')));
+const privateJwt='fixture.'+Buffer.from(JSON.stringify({role:'service_role'})).toString('base64url')+'.fixture';
+assert.throws(()=>publicEnvironment(input.replace('sb_publishable_fixture_public',privateJwt)));
+console.log('13 public asset / Android manifest checks PASS (no cloud calls).');

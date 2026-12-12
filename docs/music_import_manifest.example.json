@@ -1,0 +1,22 @@
+{
+  "template_only": true,
+  "instructions": "Duplicate the blank entry for 10–20 tracks you are authorized to use. Not an automatic importer; no database records are created.",
+  "tracks": [
+    {
+      "title": "",
+      "artist": "",
+      "album": null,
+      "genre": "",
+      "duration_seconds": null,
+      "release_date": "",
+      "audio_local_path": "",
+      "cover_local_path": "",
+      "lyrics_lrc_local_path": "",
+      "rights_confirmed": false,
+      "rights_holder": "",
+      "permission_evidence_local_path": "",
+      "permitted_usage": "",
+      "imported_song_id": null
+    }
+  ]
+}

@@ -1,4 +1,7 @@
+import 'package:spotify/domain/entities/catalog.dart';
+
 class CreateSongRequest {
+  final SongCatalogSelection? catalog;
   final String title;
   final String artist;
   final num duration;
@@ -17,6 +20,7 @@ class CreateSongRequest {
     this.coverUrl,
     this.genre,
     this.lyricsUrl,
+    this.catalog,
   });
 
   Map<String, dynamic> toJson() {
@@ -29,11 +33,13 @@ class CreateSongRequest {
       'coverUrl': coverUrl,
       'genre': genre,
       'lyricsUrl': lyricsUrl,
+      if (catalog != null) ...catalog!.fields,
     };
   }
 }
 
 class UpdateSongRequest {
+  final SongCatalogSelection? catalog;
   final String id;
   final String title;
   final String artist;
@@ -54,6 +60,7 @@ class UpdateSongRequest {
     this.coverUrl,
     this.genre,
     this.lyricsUrl,
+    this.catalog,
   });
 
   Map<String, dynamic> toJson() {
@@ -66,7 +73,7 @@ class UpdateSongRequest {
       'coverUrl': coverUrl,
       'genre': genre,
       'lyricsUrl': lyricsUrl,
+      if (catalog != null) ...catalog!.fields,
     };
   }
 }
-

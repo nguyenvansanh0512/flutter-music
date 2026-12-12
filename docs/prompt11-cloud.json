@@ -1,0 +1,95 @@
+{
+  "mode": "anonymous/read-only; no business writes",
+  "activeMetadataRequests": 2,
+  "limit": 20,
+  "results": [
+    {
+      "name": "Auth settings",
+      "status": 200,
+      "ms": 2414
+    },
+    {
+      "name": "Native Songs schema 007",
+      "status": 200,
+      "ms": 548,
+      "nativeRowPresent": false
+    },
+    {
+      "name": "Favorites anonymous",
+      "status": 401,
+      "ms": 635,
+      "code": "42501"
+    },
+    {
+      "name": "Playlist anonymous",
+      "status": 401,
+      "ms": 282,
+      "code": "42501"
+    },
+    {
+      "name": "History anonymous",
+      "status": 401,
+      "ms": 604,
+      "code": "42501"
+    },
+    {
+      "name": "admin_users anonymous",
+      "status": 401,
+      "ms": 251,
+      "code": "42501"
+    },
+    {
+      "name": "is_admin anonymous",
+      "status": 200,
+      "ms": 564,
+      "isAdmin": false
+    },
+    {
+      "name": "010 overview anonymous denied",
+      "status": 401,
+      "ms": 546,
+      "code": "42501"
+    },
+    {
+      "name": "010 song page anonymous denied",
+      "status": 401,
+      "ms": 535,
+      "code": "42501"
+    },
+    {
+      "name": "Bucket read songs",
+      "status": 400,
+      "ms": 550,
+      "code": "NoSuchBucket"
+    },
+    {
+      "name": "Bucket read song-covers",
+      "status": 400,
+      "ms": 238,
+      "code": "NoSuchBucket"
+    },
+    {
+      "name": "Bucket read lyrics",
+      "status": 400,
+      "ms": 505,
+      "code": "NoSuchBucket"
+    },
+    {
+      "name": "Edge CORS preflight",
+      "status": 204,
+      "ms": 167,
+      "originAllowed": true
+    },
+    {
+      "name": "Edge anonymous",
+      "status": 401,
+      "ms": 1076
+    },
+    {
+      "name": "Edge invalid session",
+      "status": 401,
+      "ms": 121,
+      "code": "UNAUTHORIZED_INVALID_JWT_FORMAT"
+    }
+  ]
+}

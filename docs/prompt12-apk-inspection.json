@@ -1,0 +1,21 @@
+{
+  "apk": "build\\app\\outputs\\flutter-apk\\app-release.apk",
+  "sizeBytes": 60706455,
+  "sha256": "d430b92d9446d0bd9e6e2a01ca09675a65f9e0d39b9502dde6aac4fa0144be9f",
+  "abis": [
+    "arm64-v8a",
+    "armeabi-v7a",
+    "x86_64"
+  ],
+  "rawEnvBundled": false,
+  "publicConfigKeys": [
+    "COVERS_BUCKET",
+    "LYRICS_BUCKET",
+    "SONGS_BUCKET",
+    "SUPABASE_ANON_KEY",
+    "SUPABASE_URL"
+  ],
+  "adminIdentityOrKnownJamendoIdFound": false,
+  "configAndKernelEntriesInspected": 6,
+  "scope": "Artifact structure/config/known-value scan; not authenticated runtime or full static security analysis."
+}

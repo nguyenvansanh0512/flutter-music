@@ -6,7 +6,16 @@ class FavoriteSongsLoading extends FavoriteSongsState {}
 
 class FavoriteSongsLoaded extends FavoriteSongsState {
   final List<SongEntity> favoriteSongs;
-  FavoriteSongsLoaded({required this.favoriteSongs});
+  final bool hasMore, loadingMore;
+  final String? warning;
+  FavoriteSongsLoaded(
+      {required this.favoriteSongs,
+      this.hasMore = false,
+      this.loadingMore = false,
+      this.warning});
 }
 
-class FavoriteSongsFailure extends FavoriteSongsState {}
+class FavoriteSongsFailure extends FavoriteSongsState {
+  final String message;
+  FavoriteSongsFailure({this.message = 'Please retry.'});
+}

@@ -1,0 +1,32 @@
+const fs=require('fs'),path=require('path'),assert=require('assert/strict');
+const {PGlite}=require(path.join(process.env.TEMP,'codex-music-sql-check/node_modules/@electric-sql/pglite'));
+let n=0;const ok=(v,label)=>{assert(v,label);n++;console.log('PASS '+label)};
+async function reject(db,sql,code,label){try{await db.exec(sql)}catch(e){ok(e.code===code,label+' '+e.code);return}throw Error(label+' accepted')}
+(async()=>{const db=new PGlite(),migration=fs.readFileSync('supabase/migrations/009_listening_history.sql','utf8'),verify=fs.readFileSync('docs/VERIFY_009.sql','utf8');await db.exec(verify);ok(true,'verify missing database safe');await reject(db,migration,'P0001','preflight');await db.exec('rollback');
+ const ids=Array.from({length:6},(_,i)=>'00000000-0000-0000-0000-'+String(i+1).padStart(12,'0'));const song='10000000-0000-0000-0000-000000000001',artist='20000000-0000-0000-0000-000000000001';
+ await db.exec(`create role authenticated;create role anon;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to authenticated,anon;grant execute on function auth.uid() to authenticated,anon;
+ create table public.artists(id uuid primary key,name text);create table public.genres(id uuid primary key,name text);create table public."Songs"(id uuid primary key,artist_id uuid,duration numeric);create table public.song_genres(song_id uuid,genre_id uuid);insert into auth.users values ${ids.map(i=>`('${i}')`).join(',')};insert into public.artists values('${artist}','Artist');insert into public."Songs" values('${song}','${artist}',120);`);
+ await db.exec(migration);await db.exec(migration);ok((await db.query(verify)).rows.every(r=>r.status==='OK'),'rerun and 14 verify checks');
+ const started=new Date((await db.query("select date_trunc('minute',now())-interval '2 minutes' t")).rows[0].t).toISOString();
+ const sid=i=>'90000000-0000-0000-0000-'+String(i).padStart(12,'0');
+ const cp=(session,uid=ids[0],ms=30000,source='supabase',sourceId=song,ended=false)=>`select public.history_checkpoint('${sid(session)}','${source}','${sourceId}','${started}'::timestamptz,${ms},120000,null,${ended},'${uid}')`;
+ await db.exec(`set role authenticated;set request.jwt.claim.sub='${ids[0]}'`);
+ await db.exec(cp(1));await db.exec(cp(1));await db.exec(cp(1,ids[0],5000));ok((await db.query('select listened_ms from public.listening_history')).rows[0].listened_ms===30000,'idempotent cumulative nondecreasing');
+ await db.exec(cp(2,ids[0],5000));let stats=(await db.query('select public.history_stats(7) s')).rows[0].s;ok(stats.sessions===2&&stats.qualified_plays===1&&stats.listened_ms===35000,'aggregate totals');ok(stats.artists[0].name==='Artist','verified native artist');
+ ok((await db.query('select count(*)::int n from public.history_recent()')).rows[0].n===1,'recent distinct identity');
+ await reject(db,`insert into public.listening_history select * from public.listening_history`,'42501','direct writes denied');
+ await reject(db,cp(3,ids[1]),'42501','expected owner token-race guard');
+ await reject(db,cp(3,ids[0],500000),'22023','elapsed bound');
+ await reject(db,cp(3,ids[0],2000,'jamendo','bad'),'22023','source ID guard');
+ await db.exec(`set request.jwt.claim.sub='${ids[1]}'`);ok((await db.query('select count(*)::int n from public.listening_history')).rows[0].n===0,'other user including Admin sees no private rows');await reject(db,cp(1,ids[1]),'42501','cross-owner session denied');
+ await db.exec(`select public.history_delete('${sid(1)}',false,'${ids[1]}')`);await db.exec(`set request.jwt.claim.sub='${ids[0]}'`);ok((await db.query('select count(*)::int n from public.listening_history')).rows[0].n===2,'other user cannot delete session');
+ await db.exec(`select public.history_delete('${sid(2)}',false,'${ids[0]}')`);ok((await db.query(cp(2,ids[0],8000))).rows[0].history_checkpoint===false,'deleted receipt blocks resurrection');
+ await db.exec(cp(1,ids[0],31000,'supabase',song,true));await db.exec(cp(1,ids[0],40000));ok((await db.query('select listened_ms from public.listening_history')).rows[0].listened_ms===31000,'ended session immutable');
+ ok((await db.query("select public.history_charts('week') c")).rows[0].c.length===0,'small cohort suppressed');
+ for(let i=1;i<5;i++){await db.exec(`set request.jwt.claim.sub='${ids[i]}'`);await db.exec(cp(10+i,ids[i]));}
+ let charts=(await db.query("select public.history_charts('week') c")).rows[0].c;ok(charts[0].plays===5&&!JSON.stringify(charts).includes('user_id'),'5-listener chart contains no owner data');
+ await db.exec(`set request.jwt.claim.sub='${ids[0]}';select public.history_delete(null,true,'${ids[0]}')`);ok((await db.query(cp(99))).rows[0].history_checkpoint===false,'clear watermark blocks stale new IDs');ok((await db.query("select public.history_charts('week') c")).rows[0].c.length===0,'deletion recalculates charts');
+ await db.exec('set role anon');await reject(db,cp(77),'42501','anonymous checkpoint denied');await reject(db,'select public.history_stats(7)','42501','anonymous stats denied');await reject(db,'select * from public.listening_history','42501','anonymous raw history denied');
+ await db.exec(`reset role;delete from public."Songs" where id='${song}'`);ok((await db.query('select song_id,source_id from public.listening_history limit 1')).rows[0].song_id===null,'native deletion preserves identity/history');
+ await db.exec(migration);ok((await db.query('select count(*)::int n from public.listening_history')).rows[0].n===4,'rerun preserves rows');await db.close();console.log('TOTAL '+n+' PostgreSQL checks passed');
+})().catch(e=>{console.error(e.message,e.code);process.exitCode=1});

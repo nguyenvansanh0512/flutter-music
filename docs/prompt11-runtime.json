@@ -1,0 +1,7 @@
+{
+  "RuntimeHTTP": 200,
+  "PublicAssetHTTP": 200,
+  "LegacyAssetHTTP": 404,
+  "AdminIdentityInPublicAsset": false,
+  "LegacyRawEnvServed": false
+}

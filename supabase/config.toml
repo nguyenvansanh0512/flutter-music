@@ -1,0 +1,5 @@
+project_id = "flutter-music-supabase"
+[functions.music-catalog]
+# Handler verifies JWT through Auth /user, including asymmetric signing keys.
+verify_jwt = false
+

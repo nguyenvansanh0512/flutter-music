@@ -1,0 +1,21 @@
+const fs=require('fs'),path=require('path');
+const {PGlite}=require(path.join(process.env.TEMP,'codex-music-sql-check/node_modules/@electric-sql/pglite'));
+(async()=>{
+ const db=new PGlite();let checks=0;
+ const ok=(v,m)=>{if(!v)throw Error(m);checks++;console.log('PASS '+m);};
+ const denied=async(sql)=>{try{await db.exec(sql);throw Error('unexpected success');}catch(e){ok(e.code==='42501','privilege denied');}};
+ await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to authenticated;grant execute on function auth.uid() to authenticated;insert into auth.users values('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');`);
+ const sql=fs.readFileSync('supabase/migrations/004_music_catalog_quota.sql','utf8');await db.exec(sql);await db.exec(sql);ok(true,'migration reruns');
+ await db.exec('set role anon');await denied('select public.consume_music_catalog_quota(false)');await db.exec('reset role;set role authenticated');await denied('select public.consume_music_catalog_quota(false)');
+ await db.exec("set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001'");
+ const consume=async(search)=>(await db.query('select public.consume_music_catalog_quota($1) as q',[search])).rows[0].q;
+ for(let i=0;i<12;i++)ok((await consume(true)).allowed,'search accepted '+(i+1));
+ const blocked=await consume(true);ok(!blocked.allowed&&blocked.retry_after>0,'search limit enforced');
+ for(let i=0;i<48;i++)await consume(false);
+ ok(!(await consume(false)).allowed,'total cap enforced');
+ await denied('select * from public.music_catalog_quota');await denied('update public.music_catalog_quota set requests=0');
+ await db.exec("set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002'");ok((await consume(true)).allowed,'second user independent');
+ await db.exec("reset role;update public.music_catalog_quota set window_start=clock_timestamp()-interval '61 seconds';set role authenticated;set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001'");ok((await consume(true)).allowed,'expired window resets');
+ await db.exec('reset role');ok((await db.query('select requests,searches from public.music_catalog_quota where user_id=$1',['00000000-0000-0000-0000-000000000001'])).rows[0].requests===1,'single row counters reset atomically');
+ await db.close();console.log('TOTAL '+checks+' quota checks passed');
+})().catch(e=>{console.error(e.message);process.exitCode=1;});

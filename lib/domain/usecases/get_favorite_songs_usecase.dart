@@ -1,13 +1,11 @@
 import 'package:dartz/dartz.dart';
-import 'package:spotify/core/usecase/base_usecase.dart';
-import 'package:spotify/domain/repositories/song_repository.dart';
+import 'package:spotify/domain/entities/favorite_page.dart';
+import 'package:spotify/domain/repositories/favorites_repository.dart';
+import 'package:spotify/service_locator.dart';
 
-import '../../service_locator.dart';
-
-class GetFavoriteSongsUseCase implements UseCase<Either, dynamic> {
-  @override
-  Future<Either> call({params}) async {
-    return await sl<SongsRepository>().getUserFavoriteSongs();
-  }
+class GetFavoriteSongsUseCase {
+  final FavoritesRepository? repository;
+  GetFavoriteSongsUseCase({this.repository});
+  Future<Either<String, FavoritePage>> call({int? params}) =>
+      (repository ?? sl<FavoritesRepository>()).getPage(offset: params ?? 0);
 }
-

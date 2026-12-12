@@ -1,58 +1,60 @@
 import 'package:spotify/domain/entities/song_entity.dart';
 
 class SongModel {
-  String? title;
-  String? artist;
+  String? artistId, albumId;
+  int? trackNumber;
+  String? title, artist, songId, url, coverUrl, genre, lyricsUrl, album;
   num? duration;
   DateTime? releaseDate;
   bool? isFavorite;
-  String? songId;
-  String? url;
-  String? coverUrl;
-  String? genre;
-  String? lyricsUrl;
-
-  SongModel({
-    required this.title,
-    required this.artist,
-    required this.duration,
-    required this.releaseDate,
-    required this.isFavorite,
-    required this.songId,
-    this.url,
-    this.coverUrl,
-    this.genre,
-    this.lyricsUrl,
-  });
-
+  SongModel(
+      {required this.title,
+      required this.artist,
+      required this.duration,
+      required this.releaseDate,
+      required this.isFavorite,
+      required this.songId,
+      this.url,
+      this.coverUrl,
+      this.genre,
+      this.lyricsUrl,
+      this.album});
   SongModel.fromJson(Map<String, dynamic> data) {
-    title = data['title'];
-    artist = data['artist'];
-    duration = data['duration'];
-    url = data['url'];
-    coverUrl = data['coverUrl'];
-    genre = data['genre'];
-    lyricsUrl = data['lyricsUrl'];
-    releaseDate = data['releaseDate'] != null
-      ? DateTime.parse(data['releaseDate'])
-      : null;
+    title = data['title'] as String?;
+    artist = data['artist'] as String?;
+    duration = num.tryParse(data['duration']?.toString() ?? '');
+    songId = data['id']?.toString();
+    url = data['url'] as String?;
+    coverUrl = data['coverUrl'] as String?;
+    genre = data['genre'] as String?;
+    lyricsUrl = data['lyricsUrl'] as String?;
+    album = data['album'] as String?;
+    artistId = data['artist_id'] as String?;
+    albumId = data['album_id'] as String?;
+    trackNumber = int.tryParse(data['track_number']?.toString() ?? '');
+    isFavorite = false;
+    releaseDate = DateTime.tryParse(data['releaseDate']?.toString() ?? '');
   }
 }
 
 extension SongModelX on SongModel {
-  SongEntity toEntity() {
-    return SongEntity(
-      title: title!,
-      artist: artist!,
-      duration: duration!,
-      releaseDate: releaseDate!,
-      isFavorite: isFavorite!,
-      songId: songId!,
-      url: url ?? '',
-      coverUrl: coverUrl,
-      genre: genre,
-      lyricsUrl: lyricsUrl,
-    );
-  }
+  SongEntity toEntity() => SongEntity(
+        title: title?.trim().isNotEmpty == true ? title! : 'Untitled track',
+        artist: artist?.trim().isNotEmpty == true ? artist! : 'Unknown artist',
+        duration: duration != null && duration!.isFinite && duration! >= 0
+            ? duration!
+            : 0,
+        releaseDate: releaseDate ?? DateTime.utc(1970),
+        isFavorite: isFavorite ?? false,
+        songId: songId ?? '',
+        url: url ?? '',
+        coverUrl: coverUrl,
+        genre: genre,
+        lyricsUrl: lyricsUrl,
+        album: album,
+        artistId: artistId,
+        albumId: albumId,
+        trackNumber: trackNumber,
+        available: url?.isNotEmpty == true,
+      );
 }
-

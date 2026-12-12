@@ -67,8 +67,8 @@ class AudioPlaybackController {
         // Estimate duration based on chunk count and bitrate
         // Assuming average MP3 bitrate of 128kbps
         _duration = Duration(
-          seconds: (totalChunks * AudioStreamHandler.chunkSize * 8) ~/ (128 * 1024)
-        );
+            seconds: (totalChunks * AudioStreamHandler.chunkSize * 8) ~/
+                (128 * 1024));
       });
 
       // Wait for minimum buffer
@@ -82,9 +82,7 @@ class AudioPlaybackController {
       // Cancel subscription after initial buffer
       await Future.delayed(const Duration(milliseconds: 500));
       subscription.cancel();
-
     } catch (e) {
-      print('Initialization error: $e');
       _updateState(PlaybackState.error);
     }
   }
@@ -233,12 +231,11 @@ class AudioPlaybackController {
 
 /// Playback states
 enum PlaybackState {
-  idle,       // Not initialized
-  loading,    // Loading audio
-  ready,      // Ready to play
-  playing,    // Currently playing
-  paused,     // Paused
-  completed,  // Playback completed
-  error,      // Error occurred
+  idle, // Not initialized
+  loading, // Loading audio
+  ready, // Ready to play
+  playing, // Currently playing
+  paused, // Paused
+  completed, // Playback completed
+  error, // Error occurred
 }
-

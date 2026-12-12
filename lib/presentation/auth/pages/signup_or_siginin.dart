@@ -1,152 +1,46 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:spotify/core/extensions/is_dark_mode.dart';
-import 'package:spotify/shared/widgets/basic_app_button.dart';
-import 'package:spotify/core/constants/app_images.dart';
-import 'package:spotify/core/constants/app_vectors.dart';
-import 'package:spotify/core/theme/app_colors.dart';
-import 'package:spotify/presentation/auth/pages/signin.dart';
-import 'package:spotify/presentation/auth/pages/signup.dart';
+import 'package:spotify/shared/widgets/music_ui.dart';
+import 'package:spotify/presentation/shell/application_frame.dart';
 import 'package:spotify/presentation/admin/pages/admin_login.dart';
-
-import 'package:spotify/shared/widgets/basic_app_bar.dart';
+import 'music_auth.dart';
+import 'signin.dart';
+import 'signup.dart';
 
 class SignupOrSigninPage extends StatelessWidget {
   const SignupOrSigninPage({super.key});
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          const BasicAppbar(),
-          Align(
-            alignment: Alignment.topRight,
-            child: SvgPicture.asset(
-              AppVectors.topPattern
-            ),
-          ),
-           Align(
-            alignment: Alignment.bottomRight,
-            child: SvgPicture.asset(
-              AppVectors.bottomPattern
-            ),
-          ),
-          Align(
-            alignment: Alignment.bottomLeft,
-            child: Image.asset(
-              AppImages.authBG
-            )
-          ),
-
-          Align(
-            alignment: Alignment.center,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 40
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  SvgPicture.asset(
-                    AppVectors.logo
-                  ),
-                  const SizedBox(
-                    height: 55,
-                  ),
-                  const Text(
-                    'Enjoy Listening To Music',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20
-                    ),
-                  ),
-                  const SizedBox(
-                    height: 21,
-                  ),
-                  const Text(
-                    'Spotify is a proprietary Swedish audio streaming and media services provider ',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w500,
-                      fontSize: 13,
-                      color: AppColors.grey
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(
-                    height: 30,
-                  ),
-            
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 1,
-                        child: BasicAppButton(
-                          onPressed: (){
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (BuildContext context)=> SignupPage()
-                              )
-                            );
-                          },
-                          title: 'Register'
-                        ),
-                      ),
-                      const SizedBox(width: 20,),
-                      Expanded(
-                        flex: 1,
-                        child: TextButton(
-                          onPressed: (){
-                             Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (BuildContext context)=> SigninPage()
-                              )
-                            );
-                          },
-                          child: Text(
-                            'Sign in',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: context.isDarkMode ? Colors.white : Colors.black
-                            ),
-                          )
-                        ),
-                      )
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  TextButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (BuildContext context) => const AdminLoginPage()
-                        )
-                      );
-                    },
-                    icon: Icon(
-                      Icons.admin_panel_settings,
-                      color: context.isDarkMode ? AppColors.grey : Colors.grey[600],
-                      size: 18,
-                    ),
-                    label: Text(
-                      'Admin Login',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: context.isDarkMode ? AppColors.grey : Colors.grey[600],
-                      ),
-                    ),
-                  )
-                ],
-              ),
-            )
-          ),
-        ],
-      ),
-    );
+    markAppSurface('auth');
+    return AuthLayout(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const MusicWordmark(),
+      const SizedBox(height: 48),
+      Text('Let the music\nfind you.',
+          style: Theme.of(context).textTheme.displayMedium),
+      const SizedBox(height: 20),
+      const Text(
+          'Independent sounds. Personal collections. One place to listen.'),
+      const SizedBox(height: 32),
+      SizedBox(
+          width: double.infinity,
+          child: MusicButton(
+              label: 'Create account',
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const SignupPage())))),
+      const SizedBox(height: 12),
+      SizedBox(
+          width: double.infinity,
+          child: MusicButton(
+              label: 'Sign in',
+              secondary: true,
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const SigninPage())))),
+      const SizedBox(height: 32),
+      TextButton.icon(
+          onPressed: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const AdminLoginPage())),
+          icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
+          label: const Text('Admin workspace'))
+    ]));
   }
 }

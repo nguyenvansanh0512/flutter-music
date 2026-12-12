@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+import 'dart:math';
+import 'package:spotify/domain/entities/admin_media.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:spotify/data/models/song_model.dart';
@@ -8,146 +10,161 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 abstract class AdminSupabaseService {
   Future<Either> getAllSongs();
+  Future<Either<String, bool>> discardPendingUploads(List<String> urls);
   Future<Either> addSong(CreateSongRequest request);
   Future<Either> updateSong(UpdateSongRequest request);
   Future<Either> deleteSong(String songId);
-  Future<Either<String, String>> uploadSongFile(Uint8List fileBytes, String fileName);
-  Future<Either<String, String>> uploadCoverImage(Uint8List fileBytes, String fileName);
-  Future<Either<String, String>> uploadLyricsFile(Uint8List fileBytes, String fileName);
-  bool isAdmin(String email);
+  Future<Either<String, String>> uploadSongFile(
+      Uint8List fileBytes, String fileName);
+  Future<Either<String, String>> uploadCoverImage(
+      Uint8List fileBytes, String fileName);
+  Future<Either<String, String>> uploadLyricsFile(
+      Uint8List fileBytes, String fileName);
+  Future<bool> isAdmin(String email);
 }
 
 class AdminSupabaseServiceImpl extends AdminSupabaseService {
-  final SupabaseClient _supabase = Supabase.instance.client;
+  String _newPath(String name) {
+    final random = Random.secure();
+    final key = List.generate(
+            24, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'))
+        .join();
+    final ext =
+        name.split('.').last.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
+    return '$key.${ext.isEmpty ? 'bin' : ext}';
+  }
+
+  final SupabaseClient _supabase;
+  AdminSupabaseServiceImpl({SupabaseClient? client})
+      : _supabase = client ?? Supabase.instance.client;
+
+  bool _definitiveRejection(Object error) =>
+      error is PostgrestException &&
+      (RegExp(r'^[0-9A-Z]{5}$').hasMatch(error.code ?? '') ||
+          ['PGRST116', 'PGRST204', 'PGRST205'].contains(error.code));
+
+  void _markCommitted(List<String?> urls) {
+    for (final url in urls) {
+      _pendingUploads.remove(url);
+    }
+  }
+
+  @override
+  Future<Either<String, bool>> discardPendingUploads(List<String> urls) async {
+    var failures = 0;
+    for (final url in urls.toSet()) {
+      final asset = _pendingUploads[url];
+      if (asset == null) {
+        continue; // Never delete existing/external/unowned objects.
+      }
+      try {
+        final escaped = url.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
+        final used = await _supabase
+            .from('Songs')
+            .select('id')
+            .or('url.eq."$escaped",coverUrl.eq."$escaped",lyricsUrl.eq."$escaped"')
+            .limit(1);
+        if (used.isEmpty) {
+          await _supabase.storage.from(asset.bucket).remove([asset.path]);
+        }
+        _pendingUploads.remove(url);
+      } catch (_) {
+        failures++;
+      }
+    }
+    return failures == 0
+        ? const Right(true)
+        : const Left(
+            'Some staged files could not be cleaned up. Review Storage as Admin; no existing song files were removed.');
+  }
+
+  final _pendingUploads = <String, ({String bucket, String path})>{};
 
   // Read from environment variables
-  String get _adminEmail => dotenv.env['ADMIN_EMAIL'] ?? 'phamngocpho@duck.com';
   String get _storageBucket => dotenv.env['SONGS_BUCKET'] ?? 'songs';
   String get _coverBucket => dotenv.env['COVERS_BUCKET'] ?? 'song-covers';
   String get _lyricsBucket => dotenv.env['LYRICS_BUCKET'] ?? 'lyrics';
 
   @override
-  bool isAdmin(String email) {
-    return email.toLowerCase() == _adminEmail.toLowerCase();
-  }
-
-  // Helper function to sanitize file names
-  String _sanitizeFileName(String fileName) {
-    // Map of Vietnamese characters to their non-accented equivalents
-    const vietnameseMap = {
-      'á': 'a', 'à': 'a', 'ả': 'a', 'ã': 'a', 'ạ': 'a',
-      'ă': 'a', 'ắ': 'a', 'ằ': 'a', 'ẳ': 'a', 'ẵ': 'a', 'ặ': 'a',
-      'â': 'a', 'ấ': 'a', 'ầ': 'a', 'ẩ': 'a', 'ẫ': 'a', 'ậ': 'a',
-      'é': 'e', 'è': 'e', 'ẻ': 'e', 'ẽ': 'e', 'ẹ': 'e',
-      'ê': 'e', 'ế': 'e', 'ề': 'e', 'ể': 'e', 'ễ': 'e', 'ệ': 'e',
-      'í': 'i', 'ì': 'i', 'ỉ': 'i', 'ĩ': 'i', 'ị': 'i',
-      'ó': 'o', 'ò': 'o', 'ỏ': 'o', 'õ': 'o', 'ọ': 'o',
-      'ô': 'o', 'ố': 'o', 'ồ': 'o', 'ổ': 'o', 'ỗ': 'o', 'ộ': 'o',
-      'ơ': 'o', 'ớ': 'o', 'ờ': 'o', 'ở': 'o', 'ỡ': 'o', 'ợ': 'o',
-      'ú': 'u', 'ù': 'u', 'ủ': 'u', 'ũ': 'u', 'ụ': 'u',
-      'ư': 'u', 'ứ': 'u', 'ừ': 'u', 'ử': 'u', 'ữ': 'u', 'ự': 'u',
-      'ý': 'y', 'ỳ': 'y', 'ỷ': 'y', 'ỹ': 'y', 'ỵ': 'y',
-      'đ': 'd',
-      'Á': 'A', 'À': 'A', 'Ả': 'A', 'Ã': 'A', 'Ạ': 'A',
-      'Ă': 'A', 'Ắ': 'A', 'Ằ': 'A', 'Ẳ': 'A', 'Ẵ': 'A', 'Ặ': 'A',
-      'Â': 'A', 'Ấ': 'A', 'Ầ': 'A', 'Ẩ': 'A', 'Ẫ': 'A', 'Ậ': 'A',
-      'É': 'E', 'È': 'E', 'Ẻ': 'E', 'Ẽ': 'E', 'Ẹ': 'E',
-      'Ê': 'E', 'Ế': 'E', 'Ề': 'E', 'Ể': 'E', 'Ễ': 'E', 'Ệ': 'E',
-      'Í': 'I', 'Ì': 'I', 'Ỉ': 'I', 'Ĩ': 'I', 'Ị': 'I',
-      'Ó': 'O', 'Ò': 'O', 'Ỏ': 'O', 'Õ': 'O', 'Ọ': 'O',
-      'Ô': 'O', 'Ố': 'O', 'Ồ': 'O', 'Ổ': 'O', 'Ỗ': 'O', 'Ộ': 'O',
-      'Ơ': 'O', 'Ớ': 'O', 'Ờ': 'O', 'Ở': 'O', 'Ỡ': 'O', 'Ợ': 'O',
-      'Ú': 'U', 'Ù': 'U', 'Ủ': 'U', 'Ũ': 'U', 'Ụ': 'U',
-      'Ư': 'U', 'Ứ': 'U', 'Ừ': 'U', 'Ử': 'U', 'Ữ': 'U', 'Ự': 'U',
-      'Ý': 'Y', 'Ỳ': 'Y', 'Ỷ': 'Y', 'Ỹ': 'Y', 'Ỵ': 'Y',
-      'Đ': 'D',
-    };
-
-    String sanitized = fileName;
-
-    // Replace Vietnamese characters
-    vietnameseMap.forEach((key, value) {
-      sanitized = sanitized.replaceAll(key, value);
-    });
-
-    // Replace spaces with underscores
-    sanitized = sanitized.replaceAll(' ', '_');
-
-    // Remove any special characters except dots, underscores, and hyphens
-    sanitized = sanitized.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '');
-
-    // Remove multiple consecutive underscores
-    sanitized = sanitized.replaceAll(RegExp(r'_+'), '_');
-
-    return sanitized;
-  }
-
-  @override
-  Future<Either<String, String>> uploadSongFile(Uint8List fileBytes, String fileName) async {
+  Future<bool> isAdmin(String email) async {
+    if (_supabase.auth.currentUser == null) return false;
+    final owner = _supabase.auth.currentUser!.id;
     try {
-      // Generate unique file name with sanitized original name
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final sanitizedName = _sanitizeFileName(fileName);
-      final uniqueFileName = '${timestamp}_$sanitizedName';
-
-      // Upload file bytes to Supabase Storage
-      await _supabase.storage
-          .from(_storageBucket)
-          .uploadBinary(uniqueFileName, fileBytes);
-
-      // Get public URL
-      final publicUrl = _supabase.storage
-          .from(_storageBucket)
-          .getPublicUrl(uniqueFileName);
-
-      return Right(publicUrl);
-    } catch (e) {
-      return Left('Failed to upload file: ${e.toString()}');
+      return await _supabase.rpc('is_admin') == true &&
+          _supabase.auth.currentUser?.id == owner;
+    } catch (_) {
+      return false;
     }
   }
 
   @override
-  Future<Either<String, String>> uploadCoverImage(Uint8List fileBytes, String fileName) async {
+  Future<Either<String, String>> uploadSongFile(
+      Uint8List fileBytes, String fileName) async {
+    try {
+      // Generate unique file name with sanitized original name
+      final uniqueFileName = _newPath(fileName);
+
+      // Upload file bytes to Supabase Storage
+      await _supabase.storage.from(_storageBucket).uploadBinary(
+          uniqueFileName, fileBytes,
+          fileOptions: FileOptions(
+              contentType: AdminMedia.mime(fileName), upsert: false));
+
+      // Get public URL
+      final publicUrl =
+          _supabase.storage.from(_storageBucket).getPublicUrl(uniqueFileName);
+
+      _pendingUploads[publicUrl] =
+          (bucket: _storageBucket, path: uniqueFileName);
+      return Right(publicUrl);
+    } catch (e) {
+      return const Left(
+          'Audio upload failed. Check bucket limits and Admin permission.');
+    }
+  }
+
+  @override
+  Future<Either<String, String>> uploadCoverImage(
+      Uint8List fileBytes, String fileName) async {
     try {
       // Generate unique file name
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final uniqueFileName = 'cover_$timestamp.jpg';
+      final uniqueFileName = _newPath(fileName);
 
       // Upload image bytes to Supabase Storage
-      await _supabase.storage
-          .from(_coverBucket)
-          .uploadBinary(
+      await _supabase.storage.from(_coverBucket).uploadBinary(
             uniqueFileName,
             fileBytes,
-            fileOptions: const FileOptions(
-              contentType: 'image/jpeg',
+            fileOptions: FileOptions(
+              contentType: fileName.toLowerCase().endsWith('.png')
+                  ? 'image/png'
+                  : fileName.toLowerCase().endsWith('.webp')
+                      ? 'image/webp'
+                      : 'image/jpeg',
               upsert: false,
             ),
           );
 
       // Get public URL
-      final publicUrl = _supabase.storage
-          .from(_coverBucket)
-          .getPublicUrl(uniqueFileName);
+      final publicUrl =
+          _supabase.storage.from(_coverBucket).getPublicUrl(uniqueFileName);
+      _pendingUploads[publicUrl] = (bucket: _coverBucket, path: uniqueFileName);
 
       return Right(publicUrl);
     } catch (e) {
-      return Left('Failed to upload cover: ${e.toString()}');
+      return const Left(
+          'Cover upload failed. Check bucket limits and Admin permission.');
     }
   }
 
   @override
-  Future<Either<String, String>> uploadLyricsFile(Uint8List fileBytes, String fileName) async {
+  Future<Either<String, String>> uploadLyricsFile(
+      Uint8List fileBytes, String fileName) async {
     try {
       // Generate unique file name with sanitized original name
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final sanitizedName = _sanitizeFileName(fileName);
-      final uniqueFileName = 'lyrics_${timestamp}_$sanitizedName';
+      final uniqueFileName = _newPath(fileName);
 
       // Upload lyrics file bytes to Supabase Storage with UTF-8 charset
-      await _supabase.storage
-          .from(_lyricsBucket)
-          .uploadBinary(
+      await _supabase.storage.from(_lyricsBucket).uploadBinary(
             uniqueFileName,
             fileBytes,
             fileOptions: const FileOptions(
@@ -157,13 +174,15 @@ class AdminSupabaseServiceImpl extends AdminSupabaseService {
           );
 
       // Get public URL
-      final publicUrl = _supabase.storage
-          .from(_lyricsBucket)
-          .getPublicUrl(uniqueFileName);
+      final publicUrl =
+          _supabase.storage.from(_lyricsBucket).getPublicUrl(uniqueFileName);
+      _pendingUploads[publicUrl] =
+          (bucket: _lyricsBucket, path: uniqueFileName);
 
       return Right(publicUrl);
     } catch (e) {
-      return Left('Failed to upload lyrics: ${e.toString()}');
+      return const Left(
+          'Lyrics upload failed. Check bucket limits and Admin permission.');
     }
   }
 
@@ -191,34 +210,64 @@ class AdminSupabaseServiceImpl extends AdminSupabaseService {
   @override
   Future<Either> addSong(CreateSongRequest request) async {
     try {
-      await _supabase.from('Songs').insert(request.toJson());
+      if (request.catalog != null) {
+        await _supabase.rpc('catalog_save_song', params: {
+          'p_data': request.toJson(),
+          'p_genres': request.catalog!.genres.map((g) => g.id).toList(),
+          'p_id': null
+        });
+      } else {
+        await _supabase.from('Songs').insert(request.toJson());
+      }
+      _markCommitted([request.url, request.coverUrl, request.lyricsUrl]);
       return const Right('Song added successfully');
     } catch (e) {
-      return Left('Failed to add song: ${e.toString()}');
+      return Left(_definitiveRejection(e)
+          ? 'Could not save song: database rejected the request.'
+          : 'Save status unknown. Refresh Dashboard before retrying; uploaded files were retained.');
     }
   }
 
   @override
   Future<Either> updateSong(UpdateSongRequest request) async {
     try {
-      await _supabase
-          .from('Songs')
-          .update(request.toJson())
-          .eq('id', request.id);
+      if (request.catalog != null) {
+        await _supabase.rpc('catalog_save_song', params: {
+          'p_data': request.toJson(),
+          'p_genres': request.catalog!.genres.map((g) => g.id).toList(),
+          'p_id': request.id
+        });
+      } else {
+        await _supabase
+            .from('Songs')
+            .update(request.toJson())
+            .eq('id', request.id)
+            .select('id')
+            .single();
+      }
+      _markCommitted([request.url, request.coverUrl, request.lyricsUrl]);
       return const Right('Song updated successfully');
     } catch (e) {
-      return Left('Failed to update song: ${e.toString()}');
+      return Left(_definitiveRejection(e)
+          ? 'Could not save song: database rejected the request.'
+          : 'Save status unknown. Refresh Dashboard before retrying; uploaded files were retained.');
     }
   }
 
   @override
   Future<Either> deleteSong(String songId) async {
     try {
-      await _supabase.from('Songs').delete().eq('id', songId);
-      return const Right('Song deleted successfully');
+      await _supabase
+          .from('Songs')
+          .delete()
+          .eq('id', songId)
+          .select('id')
+          .single();
+      return const Right(
+          'Song removed. Existing Storage files are retained for manual review.');
     } catch (e) {
-      return Left('Failed to delete song: ${e.toString()}');
+      return const Left(
+          'Delete status could not be confirmed. Refresh before retrying. Storage files were retained.');
     }
   }
 }
-

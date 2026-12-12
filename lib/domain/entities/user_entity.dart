@@ -3,10 +3,5 @@ class UserEntity {
   String? email;
   String? imageURL;
 
-  UserEntity({
-    this.fullName,
-    this.email,
-    this.imageURL
-  });
+  UserEntity({this.fullName, this.email, this.imageURL});
 }
-

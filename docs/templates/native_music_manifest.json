@@ -1,0 +1,19 @@
+{
+  "purpose": "Manual-entry checklist only. Fill with music you have permission to distribute; no automatic import.",
+  "tracks": [
+    {
+      "title": "",
+      "artist": "",
+      "artist_id": "",
+      "album": null,
+      "album_id": null,
+      "genres": [],
+      "audio_filename": "",
+      "cover_filename": null,
+      "lyrics_filename": null,
+      "release_date": "YYYY-MM-DD",
+      "track_number": null,
+      "rights_note": ""
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "filesReviewed": 1135,
+  "findings": [],
+  "forbiddenTracked": [],
+  "ignoreResults": {
+    ".env": true,
+    ".env.public": true,
+    ".jamendo.local.json": true,
+    "android/key.properties": true,
+    "android/test.jks": true,
+    "build/web/index.html": true
+  },
+  "sourceEnvUnchangedSinceAudit": true,
+  "scope": "Heuristic text + known local value scan; no credential values, no OCR/Git history/index certification."
+}

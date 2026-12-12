@@ -1,10 +1,9 @@
 import 'package:dartz/dartz.dart';
 import 'package:spotify/data/models/song_model.dart';
+import 'package:spotify/data/repositories/favorites_repository_impl.dart';
 import 'package:spotify/domain/entities/song_entity.dart';
-import 'package:spotify/domain/usecases/is_favorite_song_usecase.dart';
+import 'package:spotify/domain/repositories/favorites_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-import '../../service_locator.dart';
 
 abstract class SongSupabaseService {
   Future<Either> getNewsSongs();
@@ -16,199 +15,83 @@ abstract class SongSupabaseService {
 }
 
 class SongSupabaseServiceImpl extends SongSupabaseService {
-  final SupabaseClient _supabase = Supabase.instance.client;
-
+  final SupabaseClient _supabase;
+  final FavoritesRepository _favorites;
+  Future<Either>? _inFlight;
+  SongSupabaseServiceImpl(
+      {SupabaseClient? client, FavoritesRepository? favorites})
+      : _supabase = client ?? Supabase.instance.client,
+        _favorites = favorites ?? FavoritesRepositoryImpl(client: client);
+  // Optional 007 relation IDs are returned when present; pre-007 remains readable.
+  static const fields = '*';
   @override
   Future<Either> getNewsSongs() async {
-    try {
-      List<SongEntity> songs = [];
-      var data = await _supabase
-        .from('Songs')
-        .select()
-        .order('releaseDate', ascending: false)
-        .limit(3);
-
-      for (var element in data) {
-        var songModel = SongModel.fromJson(element);
-        bool isFavorite = await sl<IsFavoriteSongUseCase>().call(
-          params: element['id'].toString()
-        );
-        songModel.isFavorite = isFavorite;
-        songModel.songId = element['id'].toString();
-        songs.add(songModel.toEntity());
-      }
-      return Right(songs);
-    } catch (e) {
-      print(e);
-      return const Left('An error occurred, Please try again.');
-    }
+    final result = await getPlayList();
+    return result.map((songs) => (songs as List<SongEntity>).take(3).toList());
   }
 
   @override
-  Future<Either> getPlayList() async {
-    try {
-      List<SongEntity> songs = [];
-      var data = await _supabase
-        .from('Songs')
-        .select()
-        .order('releaseDate', ascending: false);
-
-      for (var element in data) {
-        var songModel = SongModel.fromJson(element);
-        bool isFavorite = await sl<IsFavoriteSongUseCase>().call(
-          params: element['id'].toString()
-        );
-        songModel.isFavorite = isFavorite;
-        songModel.songId = element['id'].toString();
-        songs.add(songModel.toEntity());
-      }
-      return Right(songs);
-    } catch (e) {
-      print(e);
-      return const Left('An error occurred, Please try again.');
-    }
+  Future<Either> getPlayList() {
+    return _inFlight ??= _loadCatalog().whenComplete(() => _inFlight = null);
   }
 
-  @override
-  Future<Either> addOrRemoveFavoriteSong(String songId) async {
+  Future<Either> _loadCatalog() async {
     try {
-      final user = _supabase.auth.currentUser;
-
-      if (user == null) {
-        return const Left('User not authenticated');
-      }
-
-      late bool isFavorite;
-      String uId = user.id;
-
-      var favoriteSongs = await _supabase
-        .from('Favorites')
-        .select()
-        .eq('user_id', uId)
-        .eq('song_id', songId);
-
-      if(favoriteSongs.isNotEmpty) {
-        await _supabase
-          .from('Favorites')
-          .delete()
-          .eq('user_id', uId)
-          .eq('song_id', songId);
-        isFavorite = false;
-      } else {
-        await _supabase
-          .from('Favorites')
-          .insert({
-            'user_id': uId,
-            'song_id': songId,
-            'added_date': DateTime.now().toIso8601String()
-          });
-        isFavorite = true;
-      }
-      return Right(isFavorite);
-    } catch(e) {
-      print(e);
-      return const Left('An error occurred');
-    }
-  }
-
-  @override
-  Future<bool> isFavoriteSong(String songId) async {
-    try {
-      final user = _supabase.auth.currentUser;
-
-      if (user == null) {
-        return false;
-      }
-
-      String uId = user.id;
-
-      var favoriteSongs = await _supabase
-        .from('Favorites')
-        .select()
-        .eq('user_id', uId)
-        .eq('song_id', songId);
-
-      if(favoriteSongs.isNotEmpty) {
-        return true;
-      } else {
-        return false;
-      }
-    } catch(e) {
-      print(e);
-      return false;
-    }
-  }
-
-  @override
-  Future<Either> getUserFavoriteSongs() async {
-    try {
-      final user = _supabase.auth.currentUser;
-
-      if (user == null) {
-        return const Left('User not authenticated');
-      }
-
-      List<SongEntity> favoriteSongs = [];
-      String uId = user.id;
-
-      var favoritesSnapshot = await _supabase
-        .from('Favorites')
-        .select('song_id')
-        .eq('user_id', uId);
-
-      for (var element in favoritesSnapshot) {
-        String songId = element['song_id'].toString();
-
-        var song = await _supabase
+      final rows = await _supabase
           .from('Songs')
-          .select()
-          .eq('id', songId)
-          .single();
-
-        SongModel songModel = SongModel.fromJson(song);
-        songModel.isFavorite = true;
-        songModel.songId = songId;
-        favoriteSongs.add(songModel.toEntity());
-      }
-
-      return Right(favoriteSongs);
-    } catch (e) {
-      print(e);
-      return const Left('An error occurred');
+          .select(fields)
+          .order('releaseDate', ascending: false)
+          .limit(50);
+      return Right(
+          rows.map((row) => SongModel.fromJson(row).toEntity()).toList());
+    } catch (_) {
+      return const Left('Could not load songs. Please retry.');
     }
   }
 
   @override
   Future<Either> searchSongs(String query) async {
+    if (query.trim().isEmpty) return Right(<SongEntity>[]);
     try {
-      if (query.isEmpty) {
-        return Right(<SongEntity>[]);
-      }
-
-      List<SongEntity> songs = [];
-      
-      // Tìm kiếm theo title và artist (case-insensitive)
-      var data = await _supabase
-        .from('Songs')
-        .select()
-        .or('title.ilike.%$query%,artist.ilike.%$query%')
-        .order('releaseDate', ascending: false);
-
-      for (var element in data) {
-        var songModel = SongModel.fromJson(element);
-        bool isFavorite = await sl<IsFavoriteSongUseCase>().call(
-          params: element['id'].toString()
-        );
-        songModel.isFavorite = isFavorite;
-        songModel.songId = element['id'].toString();
-        songs.add(songModel.toEntity());
-      }
-
-      return Right(songs);
-    } catch (e) {
-      print(e);
-      return const Left('An error occurred while searching. Please try again.');
+      final pattern = query
+          .trim()
+          .replaceAll(r'\', r'\\')
+          .replaceAll('"', r'\"')
+          .replaceAll('%', r'\%')
+          .replaceAll('_', r'\_');
+      final rows = await _supabase
+          .from('Songs')
+          .select(fields)
+          .or('title.ilike."%$pattern%",artist.ilike."%$pattern%"')
+          .order('releaseDate', ascending: false)
+          .limit(50);
+      return Right(
+          rows.map((row) => SongModel.fromJson(row).toEntity()).toList());
+    } catch (_) {
+      return const Left('Could not search songs. Please retry.');
     }
   }
-}
 
+  @override
+  Future<Either> addOrRemoveFavoriteSong(String songId) async {
+    final identity = SongIdentity.fromLegacy(songId);
+    final result = await _favorites.getKeys();
+    return result.fold(
+        (error) => Left(error),
+        (keys) =>
+            _favorites.setFavorite(identity, !keys.contains(identity.key)));
+  }
+
+  @override
+  Future<bool> isFavoriteSong(String songId) async {
+    final result = await _favorites.getKeys();
+    return result.fold((_) => false,
+        (keys) => keys.contains(SongIdentity.fromLegacy(songId).key));
+  }
+
+  @override
+  Future<Either> getUserFavoriteSongs() async {
+    final result = await _favorites.getPage();
+    return result.map((page) => page.songs);
+  }
+}

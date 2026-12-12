@@ -6,18 +6,21 @@ import 'package:spotify/service_locator.dart';
 class FavoriteButtonCubit extends Cubit<FavoriteButtonState> {
   FavoriteButtonCubit() : super(FavoriteButtonInitial());
 
-  Future<void> favoriteButtonUpdated(String songId) async {
-    var result = await sl<AddOrRemoveFavoriteSongUseCase>().call(
-      params: songId
-    );
-    result.fold(
-      (l) {},
+  bool _pending = false;
+
+  Future<bool> favoriteButtonUpdated(String songId) async {
+    if (_pending || isClosed) return false;
+    _pending = true;
+    var result =
+        await sl<AddOrRemoveFavoriteSongUseCase>().call(params: songId);
+    _pending = false;
+    if (isClosed) return false;
+    return result.fold(
+      (l) => false,
       (isFavorite) {
-        emit(
-          FavoriteButtonUpdated(isFavorite: isFavorite)
-        );
+        emit(FavoriteButtonUpdated(isFavorite: isFavorite));
+        return true;
       },
     );
   }
 }
-
