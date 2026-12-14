@@ -60,13 +60,14 @@ class AuthSupabaseServiceImpl extends AuthSupabaseService {
       } else if (e.message.contains('User already registered')) {
         message = 'An account already exists with that email.';
       } else {
-        message =
-            'Could not create account. Check your connection and try again.';
+        message = e.message.isNotEmpty
+            ? e.message
+            : 'Could not create account. Check your connection and try again.';
       }
       return Left(message);
     } catch (e) {
-      return const Left(
-          'Could not create account. Check your connection and try again.');
+      return Left(
+          'Could not create account: $e');
     }
   }
 

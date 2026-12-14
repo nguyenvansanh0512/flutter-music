@@ -9,6 +9,7 @@ import 'package:spotify/domain/entities/song_entity.dart';
 import 'package:spotify/domain/repositories/catalog_repository.dart';
 import 'package:spotify/domain/repositories/favorites_repository.dart';
 import 'package:spotify/presentation/song_player/bloc/song_player_cubit.dart';
+import 'package:spotify/presentation/ai/ai_chorus_reels_page.dart';
 import 'package:spotify/service_locator.dart';
 import 'catalog_cubit.dart';
 
@@ -384,6 +385,11 @@ class _BrowsePageState extends State<BrowsePage> {
         genreId: section == 'Jamendo tags' && tag.isNotEmpty ? tag : null);
     return Scaffold(
         appBar: AppBar(title: const Text('Explore music'), actions: [
+          MusicIconButton(
+              label: 'AI Chorus Reels',
+              icon: Icons.auto_awesome_rounded,
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const AiChorusReelsPage()))),
           MusicIconButton(
               label: 'App Charts',
               icon: Icons.leaderboard_outlined,

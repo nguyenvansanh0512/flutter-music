@@ -6,6 +6,7 @@ import 'package:dartz/dartz.dart';
 import 'package:http/http.dart' as http;
 import 'package:spotify/core/config/jamendo_config.dart';
 import 'package:spotify/data/models/jamendo_track_model.dart';
+import 'package:spotify/data/services/audius_catalog_fallback.dart';
 import 'package:spotify/domain/entities/song_entity.dart';
 
 class JamendoApiService {
@@ -15,6 +16,9 @@ class JamendoApiService {
   final bool _direct;
   final Future<FunctionResponse> Function(Map<String, dynamic>)? _invoke;
   final String? Function()? _sessionScope;
+  late final AudiusCatalogFallback _itunes =
+      AudiusCatalogFallback(client: _client, timeout: timeout);
+  bool _edgeUnavailable = false;
   final _pending = <String, Future<Either<String, List<SongEntity>>>>{};
   final _catalogPending =
       <String, Future<Either<String, Map<String, dynamic>>>>{};
@@ -146,7 +150,16 @@ class JamendoApiService {
     final key = '$scope:${jsonEncode(body)}';
     return _pending[key] ??= (_direct
             ? _directTracks(query: search, ids: sortedIds, offset: offset)
-            : _edge(body, scope))
+            : (_edgeUnavailable && _invoke == null
+                ? _itunes.getTracks(
+                    query: search, ids: sortedIds, offset: offset)
+                : _edge(body, scope).then((res) async {
+                    if (_edgeUnavailable && _invoke == null) {
+                      return _itunes.getTracks(
+                          query: search, ids: sortedIds, offset: offset);
+                    }
+                    return res;
+                  })))
         .whenComplete(() {
       _pending.remove(key);
     });
@@ -184,6 +197,7 @@ class JamendoApiService {
     } on TimeoutException {
       return const Left('Music catalog timed out. Please retry.');
     } catch (_) {
+      _edgeUnavailable = true;
       return const Left(
           'Cannot reach music catalog. Check connection or Edge deployment.');
     }
@@ -197,6 +211,7 @@ class JamendoApiService {
       return 'Session expired or access denied. Sign in again.';
     }
     if (status == 404) {
+      _edgeUnavailable = true;
       return 'Music catalog Edge Function is not deployed.';
     }
     if (status == 429) {
@@ -207,6 +222,7 @@ class JamendoApiService {
       return 'Jamendo rate limit reached. Retry after $seconds seconds.';
     }
     if (error['code'] == 'JAMENDO_NOT_CONFIGURED') {
+      _edgeUnavailable = true;
       return 'Music catalog JAMENDO_CLIENT_ID secret is not configured.';
     }
     if (error['code'] == 'QUOTA_UNAVAILABLE') {
@@ -245,8 +261,15 @@ class JamendoApiService {
           'Jamendo rate limit reached. Retry after ${_retryAt!.difference(DateTime.now()).inSeconds + 1} seconds.'));
     }
     final key = '$scope:${jsonEncode(body)}';
-    return _catalogPending[key] ??=
-        _catalogRequest(body, scope).whenComplete(() {
+    return _catalogPending[key] ??= (_edgeUnavailable && _invoke == null
+            ? _itunes.catalog(body)
+            : _catalogRequest(body, scope).then((res) async {
+                if (_edgeUnavailable && _invoke == null) {
+                  return _itunes.catalog(body);
+                }
+                return res;
+              }))
+        .whenComplete(() {
       _catalogPending.remove(key);
     });
   }
@@ -280,6 +303,7 @@ class JamendoApiService {
     } on TimeoutException {
       return const Left('Music catalog timed out. Retry later.');
     } catch (_) {
+      _edgeUnavailable = true;
       return const Left(
           'Cannot reach music catalog. Check connection or deployment.');
     }

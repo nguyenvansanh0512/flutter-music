@@ -12,6 +12,8 @@ import 'package:spotify/presentation/catalog/catalog_admin.dart';
 import 'package:spotify/presentation/choose_mode/bloc/theme_cubit.dart';
 import 'package:spotify/domain/repositories/favorites_repository.dart';
 import 'package:spotify/shared/widgets/music_ui.dart';
+import 'package:spotify/presentation/ai/ai_chorus_reels_page.dart';
+import 'package:spotify/presentation/ai/ai_dj_widgets.dart';
 import 'package:spotify/service_locator.dart';
 import '../song_player/widgets/playback_ui.dart';
 
@@ -36,7 +38,8 @@ class FrameRouteObserver extends NavigatorObserver {
           'profile',
           'settings',
           'admin',
-          'catalog'
+          'catalog',
+          'reels'
         ].contains(name)) {
       scheduleMicrotask(() => frameSelection.value = name);
     }
@@ -68,6 +71,7 @@ void navigateMusic(String destination) {
     'settings' => const MusicSettingsPage(),
     'admin' => const AdminDashboardPage(),
     'catalog' => const CatalogAdminPage(),
+    'reels' => const AiChorusReelsPage(),
     _ => const HomePage()
   };
   nav.push(MaterialPageRoute(
@@ -127,6 +131,7 @@ class _ApplicationFrameState extends State<ApplicationFrame> {
                   _MusicSidebar(rail: rail, admin: surface == 'admin'),
                 Expanded(child: widget.child)
               ])),
+              if (enabled && !widget.fullPlayer) const AiRadioDjBanner(),
               if (enabled && !widget.fullPlayer) widget.player,
               if (enabled &&
                   compact &&
@@ -190,7 +195,7 @@ class _MusicSidebar extends StatelessWidget {
                       child: ListView(padding: EdgeInsets.zero, children: [
                     Padding(
                         padding:
-                            EdgeInsets.only(left: rail ? 14 : 8, bottom: 24),
+                            EdgeInsets.only(left: rail ? 14 : 8, bottom: 16),
                         child: MusicWordmark(compact: rail)),
                     if (!rail)
                       Padding(
@@ -211,15 +216,17 @@ class _MusicSidebar extends StatelessWidget {
                       _nav(context, 'home', 'Home', Icons.home_outlined),
                       _nav(context, 'explore', 'Explore',
                           Icons.explore_outlined),
+                      _nav(context, 'reels', 'AI Chorus Reels',
+                          Icons.auto_awesome_outlined),
                       _nav(context, 'search', 'Search', Icons.search),
                       _nav(context, 'library', 'Your Library',
                           Icons.library_music_outlined)
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 8),
                     _nav(context, 'profile', 'Liked Songs',
                         Icons.favorite_border),
                     if (!rail && sl.isRegistered<LibraryCubit>()) ...[
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 12),
                       Row(children: [
                         Expanded(
                             child: Text('YOUR PLAYLISTS',
