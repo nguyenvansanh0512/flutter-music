@@ -12,6 +12,9 @@ import 'package:spotify/presentation/listening/listening_pages.dart';
 import 'package:spotify/presentation/shell/application_frame.dart';
 import 'package:spotify/presentation/song_player/bloc/song_player_cubit.dart';
 import 'package:spotify/presentation/song_player/pages/song_player.dart';
+import 'package:spotify/presentation/library/library_cubit.dart';
+import 'package:spotify/presentation/library/library_pages.dart';
+import 'package:spotify/presentation/auth/pages/signup_or_siginin.dart';
 import 'package:spotify/presentation/choose_mode/bloc/theme_cubit.dart';
 import 'package:spotify/service_locator.dart';
 import 'package:spotify/shared/widgets/music_ui.dart';
@@ -33,10 +36,11 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
     'Artists',
     'Albums',
     'Genres',
-    'Upload Center',
+    'Add song',
     'Media Management',
     'Analytics',
-    'System Health'
+    'System Health',
+    'Playlists'
   ];
   int selected = 0, offset = 0, generation = 0;
   String sort = 'newest', bucket = 'songs';
@@ -89,6 +93,11 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
             genre: genre?.id);
         items = List<Map<String, dynamic>>.from(data['rows']);
       }
+      if (selected == 5) {
+        data = await service.songs(
+            term: search.text.trim(), offset: offset, sort: sort);
+        items = List<Map<String, dynamic>>.from(data['rows']);
+      }
       if (selected == 6) {
         items = await service.media(bucket, folder.text.trim(), offset);
         data = {'has_more': items.length > 25};
@@ -109,6 +118,9 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
         } catch (e) {
           data['Database schema 010'] = friendly(e);
         }
+      }
+      if (selected == 9 && sl.isRegistered<LibraryCubit>()) {
+        await sl<LibraryCubit>().load();
       }
       if (!mounted || version != generation || service.owner != owner) return;
       setState(() {
@@ -203,7 +215,7 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
             child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 children: [
-              for (int i = 0; i < sections.length; i++)
+              for (final i in [5, 9])
                 Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Material(
@@ -216,17 +228,9 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
                                 .colorScheme
                                 .primary
                                 .withValues(alpha: .14),
-                            leading: Icon([
-                              Icons.space_dashboard_outlined,
-                              Icons.music_note_outlined,
-                              Icons.people_outline,
-                              Icons.album_outlined,
-                              Icons.category_outlined,
-                              Icons.cloud_upload_outlined,
-                              Icons.folder_outlined,
-                              Icons.bar_chart,
-                              Icons.monitor_heart_outlined
-                            ][i]),
+                            leading: Icon(i == 5
+                                ? Icons.cloud_upload_outlined
+                                : Icons.queue_music_outlined),
                             title: Text(sections[i],
                                 style: const TextStyle(fontSize: 13)),
                             onTap: () {
@@ -236,8 +240,7 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
             ])),
         Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(
-                'Native catalog only\nPrivate listening data stays private.',
+            child: Text('Add licensed songs\nManage this account’s playlists.',
                 style: Theme.of(context).textTheme.bodySmall))
       ])));
   @override
@@ -262,7 +265,17 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
                   context.read<ThemeCubit>().updateTheme(
                       ThemeMode.values[int.parse(v.split(':').last)]);
                 }
-                if (v == 'logout') await service.logout();
+                if (v == 'logout') {
+                  await service.logout();
+                  if (!context.mounted) return;
+                  markAppSurface('auth');
+                  Navigator.pushAndRemoveUntil(
+                      context,
+                      MaterialPageRoute(
+                          settings: const RouteSettings(name: 'auth'),
+                          builder: (_) => const SignupOrSigninPage()),
+                      (_) => false);
+                }
               },
               itemBuilder: (_) => const [
                     PopupMenuItem(value: 'music', child: Text('Back to music')),
@@ -273,21 +286,24 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
                     PopupMenuItem(value: 'theme:2', child: Text('Dark theme'))
                   ])
         ]),
-        body: selected >= 2 && selected <= 4
-            ? CatalogAdminList(
-                key: ValueKey(selected), kind: CatalogKind.values[selected - 1])
-            : selected == 7
-                ? const ListeningStatsPage(charts: true, initialLocal: true)
-                : RefreshIndicator(
-                    onRefresh: load,
-                    child: ListView(padding: Ui.page(context), children: [
-                      if (error != null)
-                        MusicErrorState(message: error!, retry: load)
-                      else if (loading)
-                        const Center(child: CircularProgressIndicator())
-                      else
-                        ...content()
-                    ])));
+        body: selected == 9
+            ? const _AdminPlaylistsPanel()
+            : selected >= 2 && selected <= 4
+                ? CatalogAdminList(
+                    key: ValueKey(selected),
+                    kind: CatalogKind.values[selected - 1])
+                : selected == 7
+                    ? const ListeningStatsPage(charts: true, initialLocal: true)
+                    : RefreshIndicator(
+                        onRefresh: load,
+                        child: ListView(padding: Ui.page(context), children: [
+                          if (error != null)
+                            MusicErrorState(message: error!, retry: load)
+                          else if (loading)
+                            const Center(child: CircularProgressIndicator())
+                          else
+                            ...content()
+                        ])));
     return wide
         ? Material(child: Row(children: [nav(), Expanded(child: body)]))
         : body;
@@ -319,16 +335,76 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
     }
     if (selected == 5) {
       return [
-        const SectionHeader('Build your next release',
+        const SectionHeader('Uploaded songs',
             subtitle:
-                'Upload one licensed native track at a time. Files and database are separate operations.'),
-        const SizedBox(height: 24),
-        FilledButton.icon(
-            onPressed: () => edit(),
-            icon: const Icon(Icons.upload),
-            label: const Text('Open Upload Center'))
+                'Preview, edit, or remove your native tracks. Jamendo catalog stays separate.'),
+        Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                  width: 320,
+                  child: TextField(
+                      controller: search,
+                      maxLength: 120,
+                      decoration: InputDecoration(
+                          labelText: 'Search title or artist',
+                          suffixIcon: IconButton(
+                              tooltip: 'Search',
+                              onPressed: () {
+                                offset = 0;
+                                load();
+                              },
+                              icon: const Icon(Icons.search))),
+                      onSubmitted: (_) {
+                        offset = 0;
+                        load();
+                      })),
+              DropdownButton<String>(
+                  value: sort,
+                  items: const [
+                    DropdownMenuItem(
+                        value: 'newest', child: Text('Newest added')),
+                    DropdownMenuItem(value: 'title', child: Text('Title A–Z')),
+                    DropdownMenuItem(
+                        value: 'release', child: Text('Release date'))
+                  ],
+                  onChanged: (value) {
+                    if (value == null) return;
+                    sort = value;
+                    offset = 0;
+                    load();
+                  }),
+              FilledButton.icon(
+                  onPressed: () => edit(),
+                  icon: const Icon(Icons.upload),
+                  label: const Text('Add song'))
+            ]),
+        const SizedBox(height: 16),
+        if (rows.isEmpty)
+          MusicEmptyState(
+              icon: Icons.library_music_outlined,
+              title: 'No uploaded songs yet',
+              message: 'Add a licensed native track to your catalog.',
+              action: 'Add song',
+              onAction: () => edit()),
+        if (rows.isNotEmpty)
+          LayoutBuilder(
+              builder: (context, c) => c.maxWidth >= 1000
+                  ? AdminSongTable(
+                      rows: rows,
+                      busy: busy,
+                      action: (v, song) {
+                        if (v == 'edit') edit(song);
+                        if (v == 'delete') remove(song);
+                        if (v == 'preview') preview(song);
+                      })
+                  : Column(children: [for (final row in rows) songRow(row)])),
+        pager()
       ];
     }
+    if (selected == 9) return const [];
     if (selected == 6) {
       return [
         const SectionHeader('Storage explorer',
@@ -605,4 +681,71 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
                     : null,
                 child: const Text('Next'))
           ]));
+}
+
+class _AdminPlaylistsPanel extends StatelessWidget {
+  const _AdminPlaylistsPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    if (!sl.isRegistered<LibraryCubit>()) {
+      return const Center(child: Text('Playlist library is unavailable.'));
+    }
+    final library = sl<LibraryCubit>();
+    return BlocBuilder<LibraryCubit, LibraryState>(
+        bloc: library,
+        builder: (context, state) {
+          if (state.owner == null || state.owner != library.repository.userId) {
+            return const Center(child: Text('Sign in to manage playlists.'));
+          }
+          return RefreshIndicator(
+              onRefresh: () => library.load(),
+              child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: Ui.page(context),
+                  children: [
+                    const SectionHeader('Playlists',
+                        subtitle:
+                            'Create and organize playlists for this Admin account.'),
+                    const SizedBox(height: 16),
+                    Align(
+                        alignment: Alignment.centerLeft,
+                        child: FilledButton.icon(
+                            onPressed: state.busy
+                                ? null
+                                : () => editPlaylist(context, library),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Create playlist'))),
+                    if (state.loading) const LoadingSkeleton(count: 2),
+                    if (state.error != null)
+                      MusicErrorState(
+                          message: state.error!, retry: () => library.load()),
+                    if (!state.loading &&
+                        state.error == null &&
+                        state.playlists.isEmpty)
+                      const MusicEmptyState(
+                          title: 'No playlists yet',
+                          message:
+                              'Create a playlist, then add songs from the music library.'),
+                    for (final playlist in state.playlists)
+                      Card(
+                          child: ListTile(
+                              leading: const Icon(Icons.queue_music),
+                              title: Text(playlist.name),
+                              subtitle: Text('${playlist.count} songs'),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => PlaylistDetailPage(
+                                          id: playlist.id))))),
+                    if (state.hasMore)
+                      TextButton(
+                          onPressed: state.loading
+                              ? null
+                              : () => library.load(more: true),
+                          child: const Text('Load more'))
+                  ]));
+        });
+  }
 }

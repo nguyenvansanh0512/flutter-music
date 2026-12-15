@@ -6,5 +6,5 @@ class AdminDashboardPage extends StatelessWidget {
   const AdminDashboardPage({super.key});
   @override
   Widget build(BuildContext context) =>
-      const AdminGate(child: AdminWorkspace());
+      const AdminGate(child: AdminWorkspace(initialSection: 5));
 }

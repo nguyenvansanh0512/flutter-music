@@ -5,6 +5,8 @@ import 'package:spotify/data/models/signin_user_req.dart';
 import 'package:spotify/data/models/create_user_req.dart';
 import 'package:spotify/domain/usecases/signin_usecase.dart';
 import 'package:spotify/domain/usecases/signup_usecase.dart';
+import 'package:spotify/domain/usecases/admin/check_admin_usecase.dart';
+import 'package:spotify/presentation/admin/pages/admin_dashboard.dart';
 import 'package:spotify/service_locator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../home/pages/home.dart';
@@ -85,25 +87,36 @@ class _MusicAuthFormState extends State<MusicAuthForm> {
             params: SigninUserReq(
                 email: email.text.trim(), password: password.text));
     if (!mounted) return;
-    result.fold(
-        (e) => setState(() {
-              busy = false;
-              error = e;
-            }), (value) {
-      if (widget.register &&
-          Supabase.instance.client.auth.currentSession == null) {
-        musicToast(context, value.toString());
-        Navigator.pushReplacement(
-            context, MaterialPageRoute(builder: (_) => SigninPage()));
-        return;
-      }
-      Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-              settings: const RouteSettings(name: 'home'),
-              builder: (_) => const HomePage()),
-          (_) => false);
-    });
+    final failure = result.fold<Object?>((e) => e, (_) => null);
+    if (failure != null) {
+      setState(() {
+        busy = false;
+        error = failure.toString();
+      });
+      return;
+    }
+    final message = result.fold((_) => '', (value) => value.toString());
+    if (widget.register &&
+        Supabase.instance.client.auth.currentSession == null) {
+      musicToast(context, message);
+      Navigator.pushReplacement(
+          context, MaterialPageRoute(builder: (_) => SigninPage()));
+      return;
+    }
+    final session = Supabase.instance.client.auth.currentSession;
+    final admin = !widget.register && session != null
+        ? await sl<CheckAdminUseCase>()
+            .call(email: session.user.email ?? email.text.trim())
+        : false;
+    if (!mounted) return;
+    final destination = admin ? 'admin' : 'home';
+    Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+            settings: RouteSettings(name: destination),
+            builder: (_) =>
+                admin ? const AdminDashboardPage() : const HomePage()),
+        (_) => false);
   }
 
   @override
