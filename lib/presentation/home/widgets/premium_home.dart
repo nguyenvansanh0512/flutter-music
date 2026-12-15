@@ -15,6 +15,8 @@ import 'package:spotify/presentation/song_player/widgets/playback_ui.dart';
 import 'package:spotify/service_locator.dart';
 import 'package:spotify/shared/widgets/music_ui.dart';
 import 'package:spotify/shared/widgets/song_attribution.dart';
+import 'package:spotify/presentation/ai/ai_chorus_reels_page.dart';
+import 'package:spotify/presentation/ai/ai_studio_page.dart';
 import 'play_list.dart';
 
 class PremiumHomeBody extends StatelessWidget {
@@ -75,6 +77,18 @@ class PremiumHomeBody extends StatelessWidget {
               ]),
           const SizedBox(height: 24),
           Wrap(spacing: 12, runSpacing: 12, children: [
+            ActionChip(
+                avatar: const Icon(Icons.auto_awesome_rounded, size: 18),
+                label: const Text('AI Mood Studio'),
+                onPressed: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const AiStudioPage()))),
+            ActionChip(
+                avatar: const Icon(Icons.electric_bolt_rounded, size: 18),
+                label: const Text('AI Chorus Reels'),
+                onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const AiChorusReelsPage()))),
             ActionChip(
                 avatar: const Icon(Icons.favorite_border, size: 18),
                 label: const Text('Liked Songs'),

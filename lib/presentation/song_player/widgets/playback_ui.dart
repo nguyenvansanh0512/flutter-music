@@ -8,6 +8,8 @@ import 'package:spotify/presentation/library/library_pages.dart';
 import 'package:spotify/presentation/library/library_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:spotify/domain/entities/song_entity.dart';
+import 'package:spotify/core/ai/ai_music_service.dart';
+import 'package:spotify/presentation/ai/ai_dj_widgets.dart';
 import 'package:spotify/service_locator.dart';
 import '../bloc/song_player_cubit.dart';
 import '../bloc/song_player_state.dart';
@@ -41,6 +43,9 @@ class _PlaybackShellState extends State<PlaybackShell>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     shellEntry = OverlayEntry(builder: _frame);
+    if (sl.isRegistered<SongPlayerCubit>()) {
+      AiRadioDjController.instance.attach(sl<SongPlayerCubit>());
+    }
   }
 
   @override
@@ -148,6 +153,7 @@ class MiniPlayer extends StatelessWidget {
                                               .bodySmall),
                                     ]))
                               ]))),
+                      const AiRadioDjButton(),
                       if (s.isLoading)
                         const SizedBox(
                             width: 24,

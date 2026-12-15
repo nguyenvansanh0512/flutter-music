@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:spotify/shared/widgets/music_ui.dart';
 import 'package:spotify/shared/bloc/favorites/favorites_cubit.dart';
+import 'package:spotify/presentation/ai/ai_dj_widgets.dart';
 import 'package:spotify/service_locator.dart';
 import '../bloc/song_player_cubit.dart';
 import '../bloc/song_player_state.dart';
@@ -292,28 +293,35 @@ class DesktopPlayer extends StatelessWidget {
         const SizedBox(width: 24),
         Expanded(
             flex: 3,
-            child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              MusicIconButton(
-                  label: 'Playback queue',
-                  icon: Icons.queue_music_rounded,
-                  onPressed: () =>
-                      showPlaybackQueue(playerOverlay(context), cubit)),
-              MusicIconButton(
-                  label: 'Lyrics / Full player',
-                  icon: Icons.lyrics_outlined,
-                  onPressed: cubit.currentSong == null ? null : onOpen),
-              MusicIconButton(
-                  label: 'Sleep timer',
-                  icon: Icons.bedtime_outlined,
-                  onPressed: cubit.currentSong == null
-                      ? null
-                      : () => showSleepTimer(playerOverlay(context), cubit)),
-              const Icon(Icons.volume_up_outlined, size: 18),
-              SizedBox(width: 90, child: PlayerVolume(cubit: cubit)),
-              MusicIconButton(
-                  label: 'Expand player',
-                  icon: Icons.open_in_full_rounded,
-                  onPressed: cubit.currentSong == null ? null : onOpen),
-            ])),
+            child: Align(
+                alignment: Alignment.centerRight,
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                      const AiRadioDjButton(),
+                      MusicIconButton(
+                          label: 'Playback queue',
+                          icon: Icons.queue_music_rounded,
+                          onPressed: () =>
+                              showPlaybackQueue(playerOverlay(context), cubit)),
+                      MusicIconButton(
+                          label: 'Lyrics / Full player',
+                          icon: Icons.lyrics_outlined,
+                          onPressed: cubit.currentSong == null ? null : onOpen),
+                      MusicIconButton(
+                          label: 'Sleep timer',
+                          icon: Icons.bedtime_outlined,
+                          onPressed: cubit.currentSong == null
+                              ? null
+                              : () =>
+                                  showSleepTimer(playerOverlay(context), cubit)),
+                      const Icon(Icons.volume_up_outlined, size: 18),
+                      SizedBox(width: 76, child: PlayerVolume(cubit: cubit)),
+                      MusicIconButton(
+                          label: 'Expand player',
+                          icon: Icons.open_in_full_rounded,
+                          onPressed: cubit.currentSong == null ? null : onOpen),
+                    ])))),
       ]));
 }
